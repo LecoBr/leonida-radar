@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leonida Chapter & Mission Radar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1 23 12 12 23 1 12Z' fill='%23ff7d9c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header class="topo">
+  <h1><span>Leonida</span> Chapter &amp; Mission Radar</h1>
+  <dl class="painel-hud" id="hud" hidden>
+    <div class="hud-hora"><dt>Hora do save</dt><dd id="hud-hora">--:--</dd></div>
+    <div><dt>Capítulo</dt><dd id="hud-capitulo">–</dd></div>
+    <div class="hud-missao"><dt id="hud-missao-rotulo">Save</dt><dd id="hud-missao">–</dd></div>
+    <div><dt>História</dt><dd id="hud-porcento">–</dd></div>
+  </dl>
+  <div class="acoes">
+    <p id="sinal" class="sinal" data-situacao="parado" role="status">Sem save</p>
+    <label class="slot" id="slot-caixa" hidden>Espaço <select id="slot"></select></label>
+    <button type="button" class="principal" id="vincular">Vincular pasta de saves</button>
+    <details class="menu" id="menu-abrir"><summary>Outras formas</summary>
+      <div>
+        <button type="button" id="abrir-arquivo">Abrir um arquivo de save</button>
+        <button type="button" id="exemplo">Carregar Save de Exemplo (Capítulo 2 - 21:30)</button>
+        <button type="button" id="desvincular" hidden>Parar de acompanhar</button>
+      </div>
+    </details>
+    <details class="menu config" id="config"><summary>Configurações</summary>
+      <div>
+        <label class="campo" for="idioma">Idioma
+          <!-- Para ligar um idioma: traduzir os textos do app e tirar o disabled. -->
+          <select id="idioma"><option value="pt-BR" selected>Português</option><option value="en" disabled>English (em breve)</option><option value="es" disabled>Español (em breve)</option></select>
+        </label>
+        <label class="chave"><input type="checkbox" role="switch" id="config-spoiler"> Anti-spoiler: esconder capítulos futuros</label>
+        <label class="chave"><input type="checkbox" role="switch" id="config-dia"> Mapa de dia</label>
+        <div class="campo"><label for="chave">Chave dos saves</label>
+          <input type="password" id="chave" autocomplete="off" spellcheck="false" aria-describedby="chave-nota">
+          <p id="chave-nota" class="nota"></p>
+          <div class="linha"><button type="button" id="chave-guardar">Guardar chave</button><button type="button" id="chave-apagar" hidden>Apagar</button></div>
+        </div>
+        <button type="button" id="relatar">Relatar um erro</button>
+      </div>
+    </details>
+    <input type="file" id="arquivo" hidden>
+  </div>
+</header>
+
+<section id="alertas" class="alertas" aria-label="Alertas" aria-live="polite"></section>
+
+<main>
+  <aside class="painel" id="painel">
+    <button type="button" class="puxador" id="puxador" aria-expanded="true" aria-controls="painel-corpo">Recolher painel</button>
+    <div class="abas" role="tablist" aria-label="Seções">
+      <button type="button" role="tab" id="aba-radar" aria-controls="corpo-radar" aria-selected="true">Radar <span>(O que fazer agora)</span></button>
+      <button type="button" role="tab" id="aba-capitulos" aria-controls="corpo-capitulos" aria-selected="false" tabindex="-1">Capítulos &amp; 100%</button>
+      <button type="button" role="tab" id="aba-inspetor" aria-controls="corpo-inspetor" aria-selected="false" tabindex="-1">Inspetor de Save</button>
+    </div>
+    <div class="corpo" id="painel-corpo">
+      <div role="tabpanel" id="corpo-radar" aria-labelledby="aba-radar"></div>
+      <div role="tabpanel" id="corpo-capitulos" aria-labelledby="aba-capitulos" hidden></div>
+      <div role="tabpanel" id="corpo-inspetor" aria-labelledby="aba-inspetor" hidden></div>
+    </div>
+  </aside>
+
+  <section class="area-mapa" aria-label="Mapa de Leonida">
+    <div id="mapa"></div>
+    <div class="controles">
+      <button type="button" id="fundo" aria-pressed="false">Ver de dia</button>
+      <button type="button" id="ir-save" hidden>Onde salvei</button>
+      <details class="menu camadas" id="camadas"><summary>Camadas</summary><div id="lista-camadas"></div></details>
+    </div>
+    <article id="cartao" class="cartao" hidden aria-live="polite"></article>
+  </section>
+</main>
+
+<footer>
+  <p>Mapa e locais: <a href="https://gta6.fbritoferreira.com/" target="_blank" rel="noreferrer">Open GTA 6 Map (fbritoferreira)</a> e <a href="https://github.com/duanhesen/gta6-leonida-map-data" target="_blank" rel="noreferrer">GTA6Maps (duanhesen)</a>, ambos <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br" target="_blank" rel="noreferrer">CC BY 4.0</a>, adaptados.
+  <a href="https://github.com/NotHGM/save-garage" target="_blank" rel="noreferrer">Based on Save Garage by NotHGM (https://github.com/NotHGM/save-garage)</a>, GPL-3.0: campos do save e missões. Este projeto é uma versão modificada, não a oficial. Guia de início: GTABase.com. Mapa interativo: Leaflet.</p>
+  <p><span id="origem-dados">Dados: cópia local.</span> Projeto de fã, sem ligação com a Rockstar Games.</p>
+</footer>
+<dialog id="relato" class="relato" aria-labelledby="relato-titulo">
+  <form method="dialog">
+    <header><h2 id="relato-titulo">Relatar um erro</h2><button class="fechar" aria-label="Fechar">×</button></header>
+    <label for="relato-texto">O que aconteceu? O que você esperava ver?</label>
+    <textarea id="relato-texto" rows="4"></textarea>
+    <p class="nota">Nada é enviado sozinho. O seu save, a chave e os caminhos do computador não vão junto. Este é o texto inteiro:</p>
+    <pre id="relato-previa" tabindex="0" aria-label="Texto do relato"></pre>
+    <div class="linha"><button type="button" class="principal" id="relato-github">Abrir no GitHub</button><button type="button" id="relato-email">Enviar por e-mail</button><button type="button" id="relato-copiar">Copiar texto</button></div>
+    <p id="relato-aviso" class="nota" role="status"></p>
+  </form>
+</dialog>
+<div id="solte" class="solte" hidden>Solte aqui a pasta ou o arquivo de save</div>
+<div id="aviso" class="aviso" role="status" hidden></div>
+
+<script src="contato.js"></script>
+<script src="relato.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script src="saveParser.js"></script>
+<script src="regras.js"></script>
+<script src="vigia.js"></script>
+<script src="dados/missoes.js"></script>
+<script src="dados/perdiveis.js"></script>
+<script src="dados/secundarias.js"></script>
+<script src="dados/exemplo.js"></script>
+<script src="dados/copia-categories.js"></script>
+<script src="dados/copia-l10n.js"></script>
+<script src="dados/copia-locations.js"></script>
+<script src="dados/copia-thresholds.js"></script>
+<script src="dados/copia-marcadores.js"></script>
+<script src="mapa.js"></script>
+<script src="inspetor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
